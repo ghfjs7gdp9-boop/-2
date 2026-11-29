@@ -1,14 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f2937">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1f2937" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
 <title>注文管理</title>
 <style>
   :root{
     --bg:#f3f4f6; --card:#fff; --text:#111827; --sub:#6b7280; --line:#e5e7eb;
     --main:#ea580c; --main-d:#c2410c; --ok:#16a34a; --ng:#dc2626; --dark:#1f2937;
+    --ng-bg:#fef2f2; --ng-soft:#fee2e2;
     --nav-h:60px; --bar-h:68px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -41,12 +44,12 @@
   .form button{grid-column:1/-1}
   input{
     font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);
-    border-radius:10px;background:#fff;width:100%;min-width:0;
+    border-radius:10px;background:#fff;width:100%;min-width:0;min-height:44px;
   }
   input:focus{outline:2px solid var(--main);border-color:transparent}
   .btn{
     font:inherit;font-weight:700;border:0;border-radius:10px;padding:13px 16px;
-    background:var(--main);color:#fff;cursor:pointer;
+    background:var(--main);color:#fff;cursor:pointer;min-height:44px;
   }
   .btn:active{background:var(--main-d)}
   .btn.ok{background:var(--ok)}
@@ -62,8 +65,9 @@
   .row .price{color:var(--sub);font-size:14px;white-space:nowrap}
   .del{
     border:0;background:#fee2e2;color:var(--ng);font:inherit;font-weight:700;
-    border-radius:8px;padding:8px 12px;cursor:pointer;
+    border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px;white-space:nowrap;
   }
+  .del.armed{background:var(--ng);color:#fff}
 
   /* 注文 */
   .item{
@@ -96,17 +100,41 @@
   #totalbar .amt{font-size:22px;font-weight:800}
   #totalbar .btn{padding:14px 20px}
 
+  /* 未完了／完了履歴の切り替え */
+  .seg{
+    display:flex;background:#e5e7eb;border-radius:12px;padding:4px;gap:4px;margin:4px 0 12px;
+  }
+  .seg button{
+    flex:1;border:0;background:transparent;font:inherit;font-size:15px;font-weight:600;
+    color:var(--sub);border-radius:9px;padding:10px 8px;cursor:pointer;min-height:44px;
+  }
+  .seg button.active{background:#fff;color:var(--text);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
   /* 注文一覧 */
   .order{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:6px solid var(--main)}
-  .order .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .order.multi{border-left:6px solid var(--ng)}
+  .order .warn{
+    background:var(--ng-soft);color:var(--ng);font-weight:800;font-size:14px;
+    border-radius:8px;padding:9px 12px;margin-bottom:10px;
+  }
+  .order .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:8px}
   .order .no{font-size:22px;font-weight:800}
-  .order .time{font-size:13px;color:var(--sub)}
+  .order .time{font-size:13px;color:var(--sub);text-align:right}
+  .order .done-time{font-size:13px;color:var(--ok);font-weight:700;text-align:right}
   .order ul{list-style:none;margin:0 0 10px;padding:0}
-  .order li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:16px}
-  .order li b{font-size:18px}
+  .order li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:16px}
+  .order li .iname{word-break:break-all}
+  .order li b{font-size:18px;white-space:nowrap}
+  .order li.multi{background:var(--ng-bg);border-bottom:1px dashed #fecaca;border-radius:8px;padding:8px 10px;margin:2px -4px}
+  .order li.multi .iname{font-weight:800}
+  .qty-badge{
+    background:var(--ng);color:#fff;font-weight:800;font-size:19px;line-height:1;
+    border-radius:999px;padding:7px 14px;white-space:nowrap;letter-spacing:.02em;
+  }
   .order .foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .order .tot{font-weight:800;font-size:18px}
   .order .btn{padding:14px 22px;font-size:16px}
+  .order .btn.revert{background:#e5e7eb;color:var(--text)}
 
   /* ナビ */
   nav{
@@ -115,14 +143,13 @@
     padding-bottom:env(safe-area-inset-bottom);
   }
   nav button{
-    flex:1;height:var(--nav-h);border:0;background:none;font:inherit;font-size:12px;
-    color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    flex:1;height:var(--nav-h);border:0;background:none;font:inherit;font-size:14px;
+    color:var(--sub);display:flex;align-items:center;justify-content:center;
     cursor:pointer;position:relative;
   }
-  nav button .ic{font-size:20px}
   nav button.active{color:var(--main);font-weight:700}
   .badge{
-    position:absolute;top:6px;left:calc(50% + 8px);background:var(--ng);color:#fff;
+    position:absolute;top:8px;left:calc(50% + 26px);background:var(--ng);color:#fff;
     font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;
     padding:0 5px;display:none;align-items:center;justify-content:center;
   }
@@ -136,14 +163,18 @@
   .toast{
     background:rgba(17,24,39,.94);color:#fff;padding:12px 18px;border-radius:12px;
     font-size:15px;font-weight:600;max-width:100%;box-shadow:0 6px 18px rgba(0,0,0,.25);
-    animation:in .25s ease-out;
+    animation:tin .25s ease-out;
   }
   .toast.ok{background:rgba(22,163,74,.96)}
   .toast.ng{background:rgba(220,38,38,.96)}
   .toast.info{background:rgba(234,88,12,.96)}
-  .toast.out{animation:out .25s ease-in forwards}
-  @keyframes in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
-  @keyframes out{to{opacity:0;transform:translateY(-10px)}}
+  .toast.out{animation:tout .25s ease-in forwards}
+  @keyframes tin{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+  @keyframes tout{to{opacity:0;transform:translateY(-10px)}}
+  @media (prefers-reduced-motion: reduce){
+    .toast{animation:none}
+    .toast.out{animation:none}
+  }
 </style>
 </head>
 <body>
@@ -162,7 +193,10 @@
 
   <!-- 注文一覧 -->
   <section class="view" id="v-list">
-    <h2>未完了の注文</h2>
+    <div class="seg" role="tablist" aria-label="注文の表示切り替え">
+      <button id="segOpen" class="active" type="button">未完了</button>
+      <button id="segDone" type="button">完了履歴</button>
+    </div>
     <div class="list" id="orderList"></div>
   </section>
 
@@ -192,177 +226,373 @@
 </div>
 
 <nav>
-  <button data-tab="order" class="active"><span class="ic">🛒</span>注文</button>
-  <button data-tab="list"><span class="ic">📋</span>注文一覧<span class="badge" id="badge">0</span></button>
-  <button data-tab="prod"><span class="ic">🍱</span>商品</button>
+  <button data-tab="order" class="active">注文</button>
+  <button data-tab="list">注文一覧<span class="badge" id="badge">0</span></button>
+  <button data-tab="prod">商品</button>
 </nav>
 
 <div id="toasts"></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyCRQjuhpEkcioCPxleXLCISE1enFQD39w4",
-  authDomain: "unko-19e65.firebaseapp.com",
-  projectId: "unko-19e65",
-  storageBucket: "unko-19e65.firebasestorage.app",
-  messagingSenderId: "129526123116",
-  appId: "1:129526123116:web:ad0680e2d74b5c162e2649"
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
+/* ============================================================
+   Firebase / Cloud Firestore 連携
+   SDKを外部CDNから読み込まず、Firestore REST APIで直接読み書きする。
+   対象プロジェクト・コレクション構成は従来どおり：
+   products / orders / meta(counter)
+   ============================================================ */
+var FB_PROJECT = 'unko-19e65';
+var FB_API_KEY = 'AIzaSyCRQjuhpEkcioCPxleXLCISE1enFQD39w4';
+var FB_DOCS = 'projects/' + FB_PROJECT + '/databases/(default)/documents';
+var FB_BASE = 'https://firestore.googleapis.com/v1/' + FB_DOCS;
+
+/* ---------- Firestore の値の相互変換 ---------- */
+function makeTs(ms){
+  var t = { _ms: ms, _isTs: true };
+  t.toMillis = function(){ return ms; };
+  t.toDate = function(){ return new Date(ms); };
+  return t;
+}
+function nowTs(){ return makeTs(Date.now()); }
+function decVal(v){
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return parseInt(v.integerValue, 10);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return makeTs(Date.parse(v.timestampValue));
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return ((v.arrayValue && v.arrayValue.values) || []).map(decVal);
+  if ('mapValue' in v) return decFields((v.mapValue && v.mapValue.fields) || {});
+  return null;
+}
+function decFields(f){
+  var o = {};
+  for (var k in f) o[k] = decVal(f[k]);
+  return o;
+}
+function encVal(v){
+  if (v === null || v === undefined) return { nullValue: null };
+  if (v && v._isTs) return { timestampValue: new Date(v._ms).toISOString() };
+  if (typeof v === 'string') return { stringValue: v };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number'){
+    return (v % 1 === 0) ? { integerValue: String(v) } : { doubleValue: v };
+  }
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(encVal) } };
+  var f = {};
+  for (var k in v) f[k] = encVal(v[k]);
+  return { mapValue: { fields: f } };
+}
+function encFields(o){
+  var f = {};
+  for (var k in o) f[k] = encVal(o[k]);
+  return f;
+}
+function newId(){
+  var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  var s = '';
+  for (var i = 0; i < 20; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+  return s;
+}
+
+/* ---------- REST 呼び出し ---------- */
+async function fbFetch(path, opts, extraQuery){
+  var url = FB_BASE + path + '?key=' + FB_API_KEY + (extraQuery ? '&' + extraQuery : '');
+  var res = await fetch(url, opts || {});
+  if (!res.ok){
+    var txt = '';
+    try { txt = await res.text(); } catch (e) {}
+    var err = new Error('Firestore ' + res.status + ' ' + txt.slice(0, 200));
+    err.status = res.status;
+    throw err;
+  }
+  if (res.status === 204) return null;
+  var body = await res.text();
+  return body ? JSON.parse(body) : null;
+}
+function fbJson(method, obj){
+  return { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) };
+}
+async function listCollection(name){
+  var docs = [], token = '';
+  while (true){
+    var q = 'pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : '');
+    var r = await fbFetch('/' + name, null, q);
+    var arr = (r && r.documents) || [];
+    for (var i = 0; i < arr.length; i++){
+      var o = decFields(arr[i].fields || {});
+      o.id = arr[i].name.split('/').pop();
+      docs.push(o);
+    }
+    if (!r || !r.nextPageToken) break;
+    token = r.nextPageToken;
+  }
+  return docs;
+}
+async function readCounter(){
+  try {
+    var c = await fbFetch('/meta/counter');
+    if (c && c.fields && c.fields.n) return decVal(c.fields.n) || 0;
+    return 0;
+  } catch (e) {
+    if (e.status === 404) return 0;
+    throw e;
+  }
+}
 
 /* ---------- 状態 ---------- */
-let products = [];      // {id,name,price,createdAt}
-let orders = [];        // {id,number,items,total}
-let cart = {};          // {productId: qty}
-let currentTab = 'order';
-let firstProducts = true, firstOrders = true;
+var products = [];      // {id,name,price,createdAt}
+var orders = [];        // {id,number,items,total,status,createdAt,completedAt}
+var cart = {};          // {productId: qty}
+var currentTab = 'order';
+var listMode = 'open';  // 'open' | 'done'
+var firstProducts = true, firstOrders = true;
+var prevStatus = {};    // 注文id -> 直前のstatus（他端末の完了通知用）
+var ownWrites = {};     // 自分の書き込み（docId -> 期限ms）。他端末通知と区別する
+var syncBusy = false, syncWanted = false, refreshTimer = null;
 
-const $ = id => document.getElementById(id);
-const yen = n => '¥' + Number(n).toLocaleString('ja-JP');
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function $(id){ return document.getElementById(id); }
+function yen(n){ return '¥' + Number(n).toLocaleString('ja-JP'); }
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function statusOf(o){ return o.status === 'completed' ? 'completed' : 'open'; }
+function markOwn(id){ ownWrites[id] = Date.now() + 9000; }
+function isOwn(id){ return (ownWrites[id] || 0) > Date.now(); }
+function tsMs(ts){ return (ts && ts.toMillis) ? ts.toMillis() : 0; }
 
 /* ---------- トースト ---------- */
-function toast(msg, type = 'info', ms = 2600){
-  const el = document.createElement('div');
+function toast(msg, type, ms){
+  type = type || 'info'; ms = ms || 2600;
+  var el = document.createElement('div');
   el.className = 'toast ' + type;
   el.textContent = msg;
   $('toasts').appendChild(el);
-  setTimeout(() => {
+  setTimeout(function(){
     el.classList.add('out');
-    setTimeout(() => el.remove(), 260);
+    setTimeout(function(){ el.remove(); }, 260);
   }, ms);
 }
 
 /* ---------- タブ ---------- */
 function setTab(t){
   currentTab = t;
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + t));
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  var views = document.querySelectorAll('.view');
+  for (var i = 0; i < views.length; i++) views[i].classList.toggle('active', views[i].id === 'v-' + t);
+  var btns = document.querySelectorAll('nav button');
+  for (var j = 0; j < btns.length; j++) btns[j].classList.toggle('active', btns[j].dataset.tab === t);
   updateBar();
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+var navBtns = document.querySelectorAll('nav button');
+for (var nb = 0; nb < navBtns.length; nb++){
+  (function(b){ b.onclick = function(){ setTab(b.dataset.tab); }; })(navBtns[nb]);
+}
+
+/* ---------- 未完了／完了履歴の切り替え ---------- */
+function setListMode(m){
+  listMode = m;
+  $('segOpen').classList.toggle('active', m === 'open');
+  $('segDone').classList.toggle('active', m === 'done');
+  renderOrders();
+}
+$('segOpen').onclick = function(){ setListMode('open'); };
+$('segDone').onclick = function(){ setListMode('done'); };
 
 /* ---------- 接続表示 ---------- */
 function setOnline(ok){
   $('dot').classList.toggle('on', ok);
-  $('stat').textContent = ok ? 'リアルタイム同期中' : 'オフライン';
+  $('stat').textContent = ok ? 'Firebase同期中' : 'オフライン';
 }
-window.addEventListener('online', () => setOnline(true));
-window.addEventListener('offline', () => setOnline(false));
+window.addEventListener('online', function(){ refreshSoon(200); });
+window.addEventListener('offline', function(){ setOnline(false); });
 
-/* ---------- 商品の購読 ---------- */
-db.collection('products').onSnapshot(snap => {
-  setOnline(true);
+/* ---------- 同期（ポーリングで他端末の変更も取り込む） ---------- */
+function refreshSoon(ms){
+  if (refreshTimer) return;
+  refreshTimer = setTimeout(function(){ refreshTimer = null; refresh(); }, ms || 600);
+}
+async function refresh(){
+  if (syncBusy){ syncWanted = true; return; }
+  syncBusy = true;
+  try {
+    var res = await Promise.all([listCollection('products'), listCollection('orders')]);
+    setOnline(true);
+    applyProducts(res[0]);
+    applyOrders(res[1]);
+  } catch (e) {
+    console.error(e);
+    setOnline(false);
+  } finally {
+    syncBusy = false;
+    if (syncWanted){ syncWanted = false; refreshSoon(300); }
+  }
+}
+function applyProducts(list){
+  list.sort(function(a, b){ return tsMs(a.createdAt) - tsMs(b.createdAt); });
   if (!firstProducts){
-    snap.docChanges().forEach(ch => {
-      if (snap.metadata.hasPendingWrites) return; // 自分の操作は別途トースト
-      const d = ch.doc.data();
-      if (ch.type === 'added') toast('商品追加：' + d.name, 'info');
-      if (ch.type === 'removed') toast('商品削除：' + d.name, 'info');
-    });
+    var oldIds = {}, newIds = {}, i;
+    for (i = 0; i < products.length; i++) oldIds[products[i].id] = products[i];
+    for (i = 0; i < list.length; i++){
+      newIds[list[i].id] = list[i];
+      if (!oldIds[list[i].id] && !isOwn(list[i].id)) toast('商品追加：' + list[i].name, 'info');
+    }
+    for (i = 0; i < products.length; i++){
+      if (!newIds[products[i].id] && !isOwn(products[i].id)) toast('商品削除：' + products[i].name, 'info');
+    }
   }
   firstProducts = false;
-  products = snap.docs.map(d => ({id: d.id, ...d.data()}))
-    .sort((a, b) => (a.createdAt?.toMillis?.() ?? Date.now()) - (b.createdAt?.toMillis?.() ?? Date.now()));
+  products = list;
   // 削除された商品をカートから除く
-  Object.keys(cart).forEach(id => { if (!products.some(p => p.id === id)) delete cart[id]; });
+  Object.keys(cart).forEach(function(id){
+    if (!products.some(function(p){ return p.id === id; })) delete cart[id];
+  });
   renderProducts();
   renderOrderItems();
   updateBar();
-}, err => { console.error(err); setOnline(false); toast('商品の読み込みに失敗しました', 'ng', 4000); });
-
-/* ---------- 注文の購読 ---------- */
-db.collection('orders').orderBy('number').onSnapshot(snap => {
-  setOnline(true);
+}
+function applyOrders(list){
+  list.sort(function(a, b){ return (a.number || 0) - (b.number || 0); });
   if (!firstOrders){
-    snap.docChanges().forEach(ch => {
-      if (snap.metadata.hasPendingWrites) return;
-      const d = ch.doc.data();
-      if (ch.type === 'added') toast('🔔 新しい注文 #' + d.number, 'info', 3500);
-      if (ch.type === 'removed') toast('注文 #' + d.number + ' が完了しました', 'ok');
-    });
+    var oldIds = {}, newIds = {}, i;
+    for (i = 0; i < orders.length; i++) oldIds[orders[i].id] = orders[i];
+    for (i = 0; i < list.length; i++){
+      var o = list[i];
+      newIds[o.id] = o;
+      if (!oldIds[o.id]){
+        if (!isOwn(o.id)) toast('新しい注文 #' + o.number, 'info', 3500);
+      } else {
+        var before = prevStatus[o.id];
+        var now = statusOf(o);
+        if (before !== now && !isOwn(o.id)){
+          if (now === 'completed') toast('注文 #' + o.number + ' が完了しました', 'ok');
+          if (now === 'open') toast('注文 #' + o.number + ' が未完了に戻りました', 'info');
+        }
+      }
+    }
+    for (i = 0; i < orders.length; i++){
+      if (!newIds[orders[i].id] && !isOwn(orders[i].id)) toast('注文 #' + orders[i].number + ' が削除されました', 'info');
+    }
   }
   firstOrders = false;
-  orders = snap.docs.map(d => ({id: d.id, ...d.data()}));
+  orders = list;
+  prevStatus = {};
+  orders.forEach(function(o){ prevStatus[o.id] = statusOf(o); });
   renderOrders();
-}, err => { console.error(err); setOnline(false); toast('注文の読み込みに失敗しました', 'ng', 4000); });
+}
+refresh();
+setInterval(refresh, 4000);
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden) refreshSoon(200);
+});
 
 /* ---------- 商品登録・削除 ---------- */
-$('pAdd').onclick = async () => {
-  const name = $('pName').value.trim();
-  const price = parseInt($('pPrice').value, 10);
+$('pAdd').onclick = async function(){
+  var name = $('pName').value.trim();
+  var price = parseInt($('pPrice').value, 10);
   if (!name) return toast('商品名を入力してください', 'ng');
   if (isNaN(price) || price < 0) return toast('価格を正しく入力してください', 'ng');
   $('pAdd').disabled = true;
   try{
-    await db.collection('products').add({
-      name, price, createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    var id = newId();
+    markOwn(id);
+    await fbFetch('/products', fbJson('POST', {
+      fields: encFields({ name: name, price: price, createdAt: nowTs() })
+    }), 'documentId=' + id);
     $('pName').value = ''; $('pPrice').value = '';
     $('pName').focus();
     toast('登録しました：' + name, 'ok');
+    refreshSoon();
   }catch(e){
     console.error(e); toast('登録に失敗しました', 'ng', 4000);
   }finally{
     $('pAdd').disabled = false;
   }
 };
-$('pPrice').addEventListener('keydown', e => { if (e.key === 'Enter') $('pAdd').click(); });
+$('pPrice').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('pAdd').click(); });
 
-async function delProduct(id){
-  const p = products.find(x => x.id === id);
-  if (!p || !confirm('「' + p.name + '」を削除しますか？')) return;
-  try{
-    await db.collection('products').doc(id).delete();
-    toast('削除しました：' + p.name, 'ok');
-  }catch(e){
-    console.error(e); toast('削除に失敗しました', 'ng', 4000);
+/* 削除は2タップ確認：1回目でボタンが「本当に削除？」に変わり、3秒以内の2回目で削除 */
+var armedDel = {}; // id -> timeout id
+function delProduct(id, btn){
+  var p = null;
+  for (var i = 0; i < products.length; i++) if (products[i].id === id) p = products[i];
+  if (!p) return;
+  if (!armedDel[id]){
+    btn.textContent = '本当に削除？';
+    btn.classList.add('armed');
+    armedDel[id] = setTimeout(function(){
+      delete armedDel[id];
+      btn.textContent = '削除';
+      btn.classList.remove('armed');
+    }, 3000);
+    return;
   }
+  clearTimeout(armedDel[id]);
+  delete armedDel[id];
+  btn.disabled = true;
+  markOwn(id);
+  fbFetch('/products/' + id, { method: 'DELETE' }).then(function(){
+    toast('削除しました：' + p.name, 'ok');
+    refreshSoon();
+  }).catch(function(e){
+    console.error(e);
+    btn.disabled = false;
+    btn.textContent = '削除';
+    btn.classList.remove('armed');
+    toast('削除に失敗しました', 'ng', 4000);
+  });
 }
 
 /* ---------- 描画：商品管理 ---------- */
 function renderProducts(){
-  const el = $('prodList');
+  var el = $('prodList');
   if (!products.length){ el.innerHTML = '<div class="empty">商品がまだありません</div>'; return; }
-  el.innerHTML = products.map(p => `
-    <div class="row">
-      <div class="name">${esc(p.name)}</div>
-      <div class="price">${yen(p.price)}</div>
-      <button class="del" data-del="${p.id}">削除</button>
-    </div>`).join('');
-  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delProduct(b.dataset.del));
+  el.innerHTML = products.map(function(p){
+    return '<div class="row">' +
+      '<div class="name">' + esc(p.name) + '</div>' +
+      '<div class="price">' + yen(p.price) + '</div>' +
+      '<button class="del" data-del="' + p.id + '">削除</button>' +
+    '</div>';
+  }).join('');
+  var btns = el.querySelectorAll('[data-del]');
+  for (var i = 0; i < btns.length; i++){
+    (function(b){ b.onclick = function(){ delProduct(b.dataset.del, b); }; })(btns[i]);
+  }
 }
 
 /* ---------- 描画：注文画面 ---------- */
 function renderOrderItems(){
-  const el = $('orderItems');
+  var el = $('orderItems');
   if (!products.length){
     el.innerHTML = '<div class="empty">商品がありません。<br>「商品」タブから登録してください。</div>';
     return;
   }
-  el.innerHTML = products.map(p => {
-    const q = cart[p.id] || 0;
-    return `
-    <div class="item ${q ? 'sel' : ''}">
-      <div class="info">
-        <div class="name">${esc(p.name)}</div>
-        <div class="price">${yen(p.price)}</div>
-      </div>
-      <div class="qty">
-        ${q ? `<button data-minus="${p.id}" aria-label="減らす">−</button><span class="n">${q}</span>` : ''}
-        <button class="plus" data-plus="${p.id}" aria-label="増やす">＋</button>
-      </div>
-    </div>`;
+  el.innerHTML = products.map(function(p){
+    var q = cart[p.id] || 0;
+    return '<div class="item' + (q ? ' sel' : '') + '">' +
+      '<div class="info">' +
+        '<div class="name">' + esc(p.name) + '</div>' +
+        '<div class="price">' + yen(p.price) + '</div>' +
+      '</div>' +
+      '<div class="qty">' +
+        (q ? '<button data-minus="' + p.id + '" aria-label="減らす">−</button><span class="n">' + q + '</span>' : '') +
+        '<button class="plus" data-plus="' + p.id + '" aria-label="増やす">＋</button>' +
+      '</div>' +
+    '</div>';
   }).join('');
-  el.querySelectorAll('[data-plus]').forEach(b => b.onclick = () => changeQty(b.dataset.plus, 1));
-  el.querySelectorAll('[data-minus]').forEach(b => b.onclick = () => changeQty(b.dataset.minus, -1));
+  var plus = el.querySelectorAll('[data-plus]');
+  for (var i = 0; i < plus.length; i++){
+    (function(b){ b.onclick = function(){ changeQty(b.dataset.plus, 1); }; })(plus[i]);
+  }
+  var minus = el.querySelectorAll('[data-minus]');
+  for (var j = 0; j < minus.length; j++){
+    (function(b){ b.onclick = function(){ changeQty(b.dataset.minus, -1); }; })(minus[j]);
+  }
 }
 function changeQty(id, d){
-  const n = Math.max(0, Math.min(99, (cart[id] || 0) + d));
+  var n = Math.max(0, Math.min(99, (cart[id] || 0) + d));
   if (n) cart[id] = n; else delete cart[id];
   renderOrderItems();
   updateBar();
@@ -370,92 +600,185 @@ function changeQty(id, d){
 
 /* ---------- 合計バー ---------- */
 function cartSummary(){
-  let count = 0, total = 0;
-  products.forEach(p => {
-    const q = cart[p.id] || 0;
+  var count = 0, total = 0;
+  products.forEach(function(p){
+    var q = cart[p.id] || 0;
     count += q; total += q * p.price;
   });
-  return {count, total};
+  return {count: count, total: total};
 }
 function updateBar(){
-  const {count, total} = cartSummary();
-  const show = currentTab === 'order' && count > 0;
+  var s = cartSummary();
+  var show = currentTab === 'order' && s.count > 0;
   $('totalbar').classList.toggle('show', show);
   document.body.classList.toggle('has-bar', show);
-  $('barCnt').textContent = count + '点';
-  $('barAmt').textContent = yen(total);
+  $('barCnt').textContent = s.count + '点';
+  $('barAmt').textContent = yen(s.total);
 }
-$('barClear').onclick = () => { cart = {}; renderOrderItems(); updateBar(); };
+$('barClear').onclick = function(){ cart = {}; renderOrderItems(); updateBar(); };
 
-/* ---------- 注文確定（連番は transaction で採番） ---------- */
-$('barSubmit').onclick = async () => {
-  const items = products.filter(p => cart[p.id])
-    .map(p => ({name: p.name, price: p.price, qty: cart[p.id]}));
+/* ---------- 注文確定（連番はカウンタ読み取り→一括コミットで採番） ---------- */
+$('barSubmit').onclick = async function(){
+  var items = products.filter(function(p){ return cart[p.id]; })
+    .map(function(p){ return {name: p.name, price: p.price, qty: cart[p.id]}; });
   if (!items.length) return;
-  const total = items.reduce((s, i) => s + i.price * i.qty, 0);
-  $('barSubmit').disabled = true;
+  var total = items.reduce(function(s, i){ return s + i.price * i.qty; }, 0);
+  var btn = $('barSubmit');
+  btn.disabled = true;
+  btn.textContent = '送信中…';
   try{
-    const counterRef = db.collection('meta').doc('counter');
-    const orderRef = db.collection('orders').doc();
-    let number = 0;
-    await db.runTransaction(async t => {
-      const c = await t.get(counterRef);
-      number = (c.exists ? c.data().n : 0) + 1;
-      t.set(counterRef, {n: number});
-      t.set(orderRef, {
-        number, items, total,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    });
+    var number = 0, placed = false;
+    for (var attempt = 0; attempt < 3 && !placed; attempt++){
+      var cur = await readCounter();
+      number = cur + 1;
+      var orderId = newId();
+      markOwn(orderId);
+      var writes = [
+        { update: { name: FB_DOCS + '/meta/counter', fields: encFields({ n: number }) } },
+        { update: { name: FB_DOCS + '/orders/' + orderId, fields: encFields({
+          number: number, items: items, total: total, status: 'open', createdAt: nowTs()
+        }) } }
+      ];
+      await fbFetch(':commit', fbJson('POST', { writes: writes }));
+      var after = await readCounter();
+      if (after === number){
+        placed = true;
+      } else if (attempt < 2){
+        // 他端末と番号が競合した可能性：自分の注文を取り消して番号を取り直す
+        try { await fbFetch('/orders/' + orderId, { method: 'DELETE' }); } catch (e2) {}
+      } else {
+        placed = true;
+      }
+    }
     cart = {};
     renderOrderItems(); updateBar();
     toast('注文 #' + number + ' を受け付けました（' + yen(total) + '）', 'ok', 3000);
+    refreshSoon();
   }catch(e){
     console.error(e); toast('注文に失敗しました。通信を確認してください', 'ng', 4000);
   }finally{
-    $('barSubmit').disabled = false;
+    btn.disabled = false;
+    btn.textContent = '注文する';
   }
 };
 
-/* ---------- 描画：注文一覧 ---------- */
+/* ---------- 描画：注文一覧・完了履歴 ---------- */
 function fmtTime(ts){
-  const d = ts?.toDate?.() ?? new Date();
+  var d = (ts && ts.toDate) ? ts.toDate() : new Date();
   return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 }
+function fmtDateTime(ts){
+  var d = (ts && ts.toDate) ? ts.toDate() : null;
+  if (!d) return '';
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + fmtTime(ts);
+}
+function hasMulti(o){
+  return o.items.some(function(i){ return i.qty >= 2; });
+}
+function itemRow(i){
+  if (i.qty >= 2){
+    return '<li class="multi"><span class="iname">' + esc(i.name) + '</span>' +
+      '<span class="qty-badge">× ' + i.qty + '</span></li>';
+  }
+  return '<li><span class="iname">' + esc(i.name) + '</span><b>× ' + i.qty + '</b></li>';
+}
 function renderOrders(){
-  const el = $('orderList');
-  const b = $('badge');
-  b.textContent = orders.length;
-  b.classList.toggle('show', orders.length > 0);
-  if (!orders.length){ el.innerHTML = '<div class="empty">未完了の注文はありません</div>'; return; }
-  el.innerHTML = orders.map(o => `
-    <div class="order">
-      <div class="head">
-        <div class="no">#${o.number}</div>
-        <div class="time">${fmtTime(o.createdAt)}</div>
-      </div>
-      <ul>
-        ${o.items.map(i => `<li><span>${esc(i.name)}</span><b>× ${i.qty}</b></li>`).join('')}
-      </ul>
-      <div class="foot">
-        <div class="tot">${yen(o.total)}</div>
-        <button class="btn ok" data-done="${o.id}">完了</button>
-      </div>
-    </div>`).join('');
-  el.querySelectorAll('[data-done]').forEach(btn => btn.onclick = () => completeOrder(btn.dataset.done, btn));
+  var el = $('orderList');
+  var open = orders.filter(function(o){ return statusOf(o) === 'open'; });
+  var b = $('badge');
+  b.textContent = open.length;
+  b.classList.toggle('show', open.length > 0);
+
+  if (listMode === 'open'){
+    if (!open.length){ el.innerHTML = '<div class="empty">未完了の注文はありません</div>'; return; }
+    el.innerHTML = open.map(function(o){
+      var multi = hasMulti(o);
+      return '<div class="order' + (multi ? ' multi' : '') + '">' +
+        (multi ? '<div class="warn">注意：2個以上の商品があります</div>' : '') +
+        '<div class="head">' +
+          '<div class="no">#' + o.number + '</div>' +
+          '<div class="time">' + fmtTime(o.createdAt) + '</div>' +
+        '</div>' +
+        '<ul>' + o.items.map(itemRow).join('') + '</ul>' +
+        '<div class="foot">' +
+          '<div class="tot">' + yen(o.total) + '</div>' +
+          '<button class="btn ok" data-done="' + o.id + '">完了</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    var doneBtns = el.querySelectorAll('[data-done]');
+    for (var i = 0; i < doneBtns.length; i++){
+      (function(btn){ btn.onclick = function(){ completeOrder(btn.dataset.done, btn); }; })(doneBtns[i]);
+    }
+  } else {
+    var done = orders.filter(function(o){ return statusOf(o) === 'completed'; })
+      .sort(function(a, b2){
+        return tsMs(b2.completedAt) - tsMs(a.completedAt);
+      });
+    if (!done.length){ el.innerHTML = '<div class="empty">完了した注文はまだありません</div>'; return; }
+    el.innerHTML = done.map(function(o){
+      var multi = hasMulti(o);
+      return '<div class="order' + (multi ? ' multi' : '') + '">' +
+        '<div class="head">' +
+          '<div class="no">#' + o.number + '</div>' +
+          '<div>' +
+            '<div class="done-time">' + fmtDateTime(o.completedAt) + ' 完了</div>' +
+            '<div class="time">注文 ' + fmtDateTime(o.createdAt) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<ul>' + o.items.map(itemRow).join('') + '</ul>' +
+        '<div class="foot">' +
+          '<div class="tot">' + yen(o.total) + '</div>' +
+          '<button class="btn revert" data-revert="' + o.id + '">未完了に戻す</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    var revBtns = el.querySelectorAll('[data-revert]');
+    for (var j = 0; j < revBtns.length; j++){
+      (function(btn){ btn.onclick = function(){ revertOrder(btn.dataset.revert, btn); }; })(revBtns[j]);
+    }
+  }
 }
 
-/* ---------- 注文完了：削除 → 全端末から消える ---------- */
+/* ---------- 注文完了：削除せず status を completed にして履歴へ残す ---------- */
+function findOrder(id){
+  for (var i = 0; i < orders.length; i++) if (orders[i].id === id) return orders[i];
+  return null;
+}
 async function completeOrder(id, btn){
-  const o = orders.find(x => x.id === id);
+  var o = findOrder(id);
   if (!o) return;
   btn.disabled = true;
+  markOwn(id);
   try{
-    await db.collection('orders').doc(id).delete();
+    await fbFetch('/orders/' + id, fbJson('PATCH', {
+      name: FB_DOCS + '/orders/' + id,
+      fields: encFields({ status: 'completed', completedAt: nowTs() })
+    }), 'updateMask.fieldPaths=status&updateMask.fieldPaths=completedAt');
     toast('注文 #' + o.number + ' を完了しました', 'ok');
+    refreshSoon();
   }catch(e){
     console.error(e); btn.disabled = false;
     toast('完了処理に失敗しました', 'ng', 4000);
+  }
+}
+
+/* ---------- 完了履歴から未完了に戻す（completedAt は updateMask で削除） ---------- */
+async function revertOrder(id, btn){
+  var o = findOrder(id);
+  if (!o) return;
+  btn.disabled = true;
+  markOwn(id);
+  try{
+    await fbFetch('/orders/' + id, fbJson('PATCH', {
+      name: FB_DOCS + '/orders/' + id,
+      fields: encFields({ status: 'open' })
+    }), 'updateMask.fieldPaths=status&updateMask.fieldPaths=completedAt');
+    toast('注文 #' + o.number + ' を未完了に戻しました', 'ok');
+    refreshSoon();
+  }catch(e){
+    console.error(e); btn.disabled = false;
+    toast('戻す処理に失敗しました', 'ng', 4000);
   }
 }
 
