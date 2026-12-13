@@ -31,6 +31,9 @@
   .status{font-size:12px;display:flex;align-items:center;gap:6px;opacity:.9}
   .dot{width:8px;height:8px;border-radius:50%;background:#9ca3af}
   .dot.on{background:#4ade80}
+  #updatedAt{font-size:11px;opacity:.85}
+  .status button{border:1px solid rgba(255,255,255,.7);background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:13px;font-weight:700;border-radius:999px;padding:4px 14px;cursor:pointer}
+  .status button:disabled{opacity:.55}
   main{max-width:720px;margin:0 auto;padding:14px}
   .view{display:none}
   .view.active{display:block}
@@ -176,12 +179,14 @@
     .toast.out{animation:none}
   }
 </style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
 <header>
   <h1>注文管理</h1>
-  <div class="status"><span class="dot" id="dot"></span><span id="stat">接続中…</span></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="stat">接続中…</span><span id="updatedAt"></span><button id="refreshBtn" type="button">更新</button></div>
 </header>
 
 <main>
@@ -240,8 +245,8 @@
    対象プロジェクト・コレクション構成は従来どおり：
    products / orders / meta(counter)
    ============================================================ */
-var FB_PROJECT = 'unko-19e65';
-var FB_API_KEY = 'AIzaSyCRQjuhpEkcioCPxleXLCISE1enFQD39w4';
+var FB_PROJECT = 'reji-2';
+var FB_API_KEY = 'AIzaSyA0cxHmC__IXbHLyDpXaDCpAJNRIMM34yU';
 var FB_DOCS = 'projects/' + FB_PROJECT + '/databases/(default)/documents';
 var FB_BASE = 'https://firestore.googleapis.com/v1/' + FB_DOCS;
 
@@ -402,14 +407,55 @@ $('segOpen').onclick = function(){ setListMode('open'); };
 $('segDone').onclick = function(){ setListMode('done'); };
 
 /* ---------- 接続表示 ---------- */
+var syncMode = 'rest'; // 'sdk' = SDKリアルタイム監視 / 'rest' = REST確認方式
 function setOnline(ok){
   $('dot').classList.toggle('on', ok);
-  $('stat').textContent = ok ? 'Firebase同期中' : 'オフライン';
+  $('stat').textContent = ok ? (syncMode === 'sdk' ? 'リアルタイム同期中' : 'オンライン') : 'オフライン';
 }
 window.addEventListener('online', function(){ refreshSoon(200); });
 window.addEventListener('offline', function(){ setOnline(false); });
 
-/* ---------- 同期（ポーリングで他端末の変更も取り込む） ---------- */
+/* ---------- 同期（変更検知だけの軽い自動更新） ----------
+   全件読み直しはしない。meta/sync という1件の文書だけを4秒ごとに読み、
+   書き込みのたびに +1 される rev が変わっていたら初めて全件読み直す。
+   1回の確認は読み取り1回なので、1端末あたり約21,600回/日（無料枠5万回/日の約43%）。
+   端末2台までなら枠内。3台以上を開きっぱなしにすると枠切れの恐れがある。
+   書き込み側（商品登録・削除、注文、完了、未完了に戻す）は成功後に bumpSync() で rev を進める。
+   手動の「更新」ボタンと、画面復帰時の読み直しも残してある。 ---------- */
+var lastRev = null;
+async function bumpSync(){
+  try{
+    await fbFetch(':commit', fbJson('POST', { writes: [{
+      transform: {
+        document: FB_DOCS + '/meta/sync',
+        fieldTransforms: [{ fieldPath: 'rev', increment: { integerValue: '1' } }]
+      }
+    }] }));
+  }catch(e){
+    // 文書がまだ無い場合などは rev=1 で作り直す
+    try{
+      await fbFetch('/meta/sync', fbJson('PATCH', { fields: encFields({ rev: 1 }) }));
+    }catch(e2){ console.error(e2); }
+  }
+}
+async function checkSync(){
+  if (syncBusy) return;
+  try{
+    var doc = await fbFetch('/meta/sync');
+    setOnline(true);
+    var rev = (doc && doc.fields && doc.fields.rev) ? (decVal(doc.fields.rev) || 0) : 0;
+    if (lastRev === null){ lastRev = rev; return; }
+    if (rev !== lastRev){ lastRev = rev; refresh(); }
+  }catch(e){
+    if (e.status === 404){
+      lastRev = 0;
+      // 初回：rev 文書が無ければ作っておく（以後は bumpSync が進める）
+      try{ await fbFetch('/meta/sync', fbJson('PATCH', { fields: encFields({ rev: 0 }) })); }catch(e2){}
+      return;
+    }
+    console.error(e);
+  }
+}
 function refreshSoon(ms){
   if (refreshTimer) return;
   refreshTimer = setTimeout(function(){ refreshTimer = null; refresh(); }, ms || 600);
@@ -420,6 +466,8 @@ async function refresh(){
   try {
     var res = await Promise.all([listCollection('products'), listCollection('orders')]);
     setOnline(true);
+    var d = new Date();
+    $('updatedAt').textContent = '更新 ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
     applyProducts(res[0]);
     applyOrders(res[1]);
   } catch (e) {
@@ -482,8 +530,53 @@ function applyOrders(list){
   orders.forEach(function(o){ prevStatus[o.id] = statusOf(o); });
   renderOrders();
 }
-refresh();
-setInterval(refresh, 4000);
+$('refreshBtn').onclick = function(){ if (!syncBusy) refresh(); };
+
+/* ---------- ハイブリッド同期：SDK監視が第一、ダメならREST確認方式 ----------
+   SDK（onSnapshot）は変更があった分だけ読むので、待機中の読み取りはほぼ0。
+   SDKのCDNが読めない・初期化に失敗する・監視がエラーになる場合は、
+   REST確認方式（meta/sync の rev を4秒ごとに1件読む）に切り替わる。
+   どちらの経路でも applyProducts / applyOrders に同じ形で渡すので表示は共通。 */
+var FIREBASE_CONFIG = {
+  apiKey: FB_API_KEY,
+  authDomain: 'reji-2.firebaseapp.com',
+  projectId: FB_PROJECT,
+  storageBucket: 'reji-2.firebasestorage.app',
+  messagingSenderId: '626479550771',
+  appId: '1:626479550771:web:39fca1fd8ed6294b652e46'
+};
+var restTimer = null;
+var sdkAttached = false;
+function sdkDocs(snap){
+  var list = [];
+  snap.forEach(function(d){ var o = d.data(); o.id = d.id; list.push(o); });
+  return list;
+}
+function startRestMode(){
+  if (restTimer) return;
+  syncMode = 'rest';
+  restTimer = setInterval(checkSync, 4000);
+  refresh();
+}
+function trySdkMode(){
+  try{
+    if (typeof firebase === 'undefined' || !firebase.firestore) return false;
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    var db = firebase.firestore();
+    db.collection('products').onSnapshot(function(snap){
+      setOnline(true);
+      applyProducts(sdkDocs(snap));
+    }, function(err){ console.error(err); startRestMode(); });
+    db.collection('orders').onSnapshot(function(snap){
+      setOnline(true);
+      applyOrders(sdkDocs(snap));
+    }, function(err){ console.error(err); startRestMode(); });
+    syncMode = 'sdk';
+    sdkAttached = true;
+    return true;
+  }catch(e){ console.error(e); return false; }
+}
+if (!trySdkMode()) startRestMode();
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden) refreshSoon(200);
 });
@@ -504,6 +597,7 @@ $('pAdd').onclick = async function(){
     $('pName').value = ''; $('pPrice').value = '';
     $('pName').focus();
     toast('登録しました：' + name, 'ok');
+    await bumpSync();
     refreshSoon();
   }catch(e){
     console.error(e); toast('登録に失敗しました', 'ng', 4000);
@@ -535,6 +629,7 @@ function delProduct(id, btn){
   markOwn(id);
   fbFetch('/products/' + id, { method: 'DELETE' }).then(function(){
     toast('削除しました：' + p.name, 'ok');
+    bumpSync();
     refreshSoon();
   }).catch(function(e){
     console.error(e);
@@ -653,6 +748,7 @@ $('barSubmit').onclick = async function(){
     cart = {};
     renderOrderItems(); updateBar();
     toast('注文 #' + number + ' を受け付けました（' + yen(total) + '）', 'ok', 3000);
+    await bumpSync();
     refreshSoon();
   }catch(e){
     console.error(e); toast('注文に失敗しました。通信を確認してください', 'ng', 4000);
@@ -756,6 +852,7 @@ async function completeOrder(id, btn){
       fields: encFields({ status: 'completed', completedAt: nowTs() })
     }), 'updateMask.fieldPaths=status&updateMask.fieldPaths=completedAt');
     toast('注文 #' + o.number + ' を完了しました', 'ok');
+    await bumpSync();
     refreshSoon();
   }catch(e){
     console.error(e); btn.disabled = false;
@@ -775,6 +872,7 @@ async function revertOrder(id, btn){
       fields: encFields({ status: 'open' })
     }), 'updateMask.fieldPaths=status&updateMask.fieldPaths=completedAt');
     toast('注文 #' + o.number + ' を未完了に戻しました', 'ok');
+    await bumpSync();
     refreshSoon();
   }catch(e){
     console.error(e); btn.disabled = false;
